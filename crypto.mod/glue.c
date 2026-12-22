@@ -41,23 +41,46 @@ static int bmx_hydro_session_result(uint8_t *rx, uint8_t *tx,
     return result == 0;
 }
 
+_Static_assert(hydro_hash_CONTEXTBYTES == 8 && hydro_secretbox_CONTEXTBYTES == 8 &&
+               hydro_sign_CONTEXTBYTES == 8 && hydro_pwhash_CONTEXTBYTES == 8,
+               "Review the context binding after a native context-size change");
+
+static void bmx_hydro_context(BBString *text, char context[8]) {
+    if (text == NULL || text->length < 1 || text->length > 8) {
+        bbExThrowCString("Context must contain 1 to 8 UTF-8 bytes without NUL");
+    }
+    size_t length;
+    unsigned char *bytes = bbStringToUTF8StringLen(text, &length);
+    if (length < 1 || length > 8 || memchr(bytes, 0, length) != NULL) {
+        bbMemFree(bytes);
+        bbExThrowCString("Context must contain 1 to 8 UTF-8 bytes without NUL");
+    }
+    memset(context, 0, 8);
+    memcpy(context, bytes, length);
+    bbMemFree(bytes);
+}
+
 void bmx_hydro_hash_keygen(uint8_t * key) {
 	hydro_hash_keygen(key);
 }
 
 hydro_hash_state * bmx_hydro_hash_init(BBString * context, uint8_t * key) {
-	char * c = bbStringToUTF8String(context);
+	char c[8];
+	bmx_hydro_context(context, c);
 	hydro_hash_state * state = malloc(sizeof(hydro_hash_state));
+	if (state == NULL) bbExThrowCString("Unable to allocate hash state");
 	int res = hydro_hash_init(state, c, key);
-	bbMemFree(c);
+	if (res != 0) { free(state); return NULL; }
 	return state;
 }
 
 int bmx_hydro_hash_update(hydro_hash_state * state, void * in, size_t inLen) {
+	if (state == NULL) return -1;
 	return hydro_hash_update(state, in, inLen);
 }
 
 int bmx_hydro_hash_final(hydro_hash_state * state, uint8_t * out, size_t outLen) {
+	if (state == NULL) return -1;
 	return hydro_hash_final(state, out, outLen);
 }
 
@@ -66,9 +89,9 @@ void bmx_hydro_hash_state_free(hydro_hash_state * state) {
 }
 
 int bmx_hydro_hash_hash(uint8_t * out, size_t outLen, uint8_t * in, size_t inLen, BBString * context, uint8_t * key) {
-	char * c = bbStringToUTF8String(context);
+	char c[8];
+	bmx_hydro_context(context, c);
 	int res = hydro_hash_hash(out, outLen, in, inLen, c, key);
-	bbMemFree(c);
 	return res;
 }
 
@@ -79,29 +102,29 @@ void bmx_hydro_secretbox_keygen(uint8_t * key) {
 }
 
 int bmx_hydro_secretbox_encrypt(uint8_t * c, const void * m, size_t mLen, uint64_t msgId, BBString * context, uint8_t * key) {
-	char * ctx = bbStringToUTF8String(context);
+	char ctx[8];
+	bmx_hydro_context(context, ctx);
 	int res = hydro_secretbox_encrypt(c, m, mLen, msgId, ctx, key);
-	bbMemFree(ctx);
 	return res == 0;
 }
 
 int bmx_hydro_secretbox_decrypt(void * m, const uint8_t * c, size_t cLen, uint64_t msgId, BBString * context, uint8_t * key) {
-	char * ctx = bbStringToUTF8String(context);
+	char ctx[8];
+	bmx_hydro_context(context, ctx);
 	int res = hydro_secretbox_decrypt(m, c, cLen, msgId, ctx, key);
-	bbMemFree(ctx);
 	return res == 0;
 }
 
 void bmx_hydro_secretbox_probe_create(uint8_t * probe, uint8_t * c, size_t cLen, BBString * context, uint8_t * key) {
-	char * ctx = bbStringToUTF8String(context);
+	char ctx[8];
+	bmx_hydro_context(context, ctx);
 	hydro_secretbox_probe_create(probe, c, cLen, ctx, key);
-	bbMemFree(ctx);
 }
 
 int bmx_hydro_secretbox_probe_verify(uint8_t * probe, const uint8_t * c, size_t cLen, BBString * context, uint8_t * key) {
-	char * ctx = bbStringToUTF8String(context);
+	char ctx[8];
+	bmx_hydro_context(context, ctx);
 	int res = hydro_secretbox_probe_verify(probe, c, cLen, ctx, key);
-	bbMemFree(ctx);
 	return res == 0;	
 }
 
@@ -129,11 +152,11 @@ int bmx_hydro_pwhash_verify(uint8_t * stored, BBString * password, uint8_t * mas
 
 int bmx_hydro_pwhash_derive_static_key(uint8_t * staticKey, size_t staticKeyLen, uint8_t * stored, BBString * password, BBString * context, uint8_t * masterKey, uint64_t opsLimit, size_t memLimit, int threads) {
 	char * p = bbStringToUTF8String(password);
-	char * c = bbStringToUTF8String(context);
+	char c[8];
+	bmx_hydro_context(context, c);
 	int res = hydro_pwhash_derive_static_key(staticKey, staticKeyLen, stored, p, strlen(p), c, masterKey, opsLimit, memLimit, threads);
 	hydro_memzero(p, strlen(p));
 	bbMemFree(p);
-	bbMemFree(c);
 	return res == 0;
 }
 
@@ -147,11 +170,11 @@ int bmx_hydro_pwhash_upgrade(uint8_t * stored, uint8_t * masterKey, uint64_t ops
 
 int bmx_hydro_pwhash_deterministic(uint8_t * h, size_t hLen, BBString * password, BBString * context, uint8_t * masterKey, uint64_t opsLimit, size_t memLimit, int threads) {
 	char * p = bbStringToUTF8String(password);
-	char * c = bbStringToUTF8String(context);
+	char c[8];
+	bmx_hydro_context(context, c);
 	int res = hydro_pwhash_deterministic(h, hLen, p, strlen(p), c, masterKey, opsLimit, memLimit, threads);
 	hydro_memzero(p, strlen(p));
 	bbMemFree(p);
-	bbMemFree(c);
 	return res == 0;
 }
 
@@ -165,24 +188,26 @@ void bmx_hydro_sign_keygen(uint8_t * secretKey, uint8_t * publicKey) {
 }
 
 int bmx_hydro_sign_create(uint8_t * csig, void * m, size_t mLen, BBString * context, uint8_t * sk) {
-	char * c = bbStringToUTF8String(context);
+	char c[8];
+	bmx_hydro_context(context, c);
 	int res = hydro_sign_create(csig, m, mLen, c, sk);
-	bbMemFree(c);
 	return res == 0;
 }
 
 int bmx_hydro_sign_verify(uint8_t * csig, void * m, size_t mLen, BBString * context, uint8_t * pk) {
-	char * c = bbStringToUTF8String(context);
+	char c[8];
+	bmx_hydro_context(context, c);
 	int res = hydro_sign_verify(csig, m, mLen, c, pk);
-	bbMemFree(c);
 	return res == 0;
 }
 
 hydro_sign_state * bmx_hydro_sign_init(BBString * context) {
-	char * c = bbStringToUTF8String(context);
+	char c[8];
+	bmx_hydro_context(context, c);
 	hydro_sign_state * state = malloc(sizeof(hydro_sign_state));
+	if (state == NULL) bbExThrowCString("Unable to allocate signature state");
 	int res = hydro_sign_init(state, c);
-	bbMemFree(c);
+	if (res != 0) { free(state); return NULL; }
 	return state;
 }
 

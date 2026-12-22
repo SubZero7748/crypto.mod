@@ -236,11 +236,13 @@ Type TCryptoHash
 	bbdoc: Initializes a state state with a key @key (that can be NULL), in order to eventually produce output.
 	End Rem
 	Method Create:TCryptoHash(context:String, key:TCryptoHashKey)
+		Free()
 		If key Then
 			statePtr = bmx_hydro_hash_init(context, key.key)
 		Else
 			statePtr = bmx_hydro_hash_init(context, Null)
 		End If
+		If Not statePtr Then RuntimeError "Unable to initialize hash state."
 		Return Self
 	End Method
 	
@@ -639,7 +641,9 @@ Type TCryptoSign
 	bbdoc: Initializes a state state using the @context.
 	End Rem
 	Method Create:TCryptoSign(context:String)
+		Free()
 		statePtr = bmx_hydro_sign_init(context)
+		If Not statePtr Then RuntimeError "Unable to initialize signature state."
 		Return Self
 	End Method
 	
