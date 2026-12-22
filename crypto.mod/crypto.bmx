@@ -432,6 +432,7 @@ Type TCryptoSecretBox
 		If probeLen <> CRYPTO_SECRETBOX_PROBEBYTES Then
 			Throw "'probe' must be " + CRYPTO_SECRETBOX_PROBEBYTES + " bytes"
 		End If
+		If cLen < CRYPTO_SECRETBOX_HEADERBYTES Then IllegalArgumentError "Ciphertext is shorter than the secretbox header."
 		bmx_hydro_secretbox_probe_create(probe, c, cLen, context, key.key)
 	End Function
 
@@ -444,6 +445,7 @@ Type TCryptoSecretBox
 		If probe.length <> CRYPTO_SECRETBOX_PROBEBYTES Then
 			Throw "'probe' must be " + CRYPTO_SECRETBOX_PROBEBYTES + " bytes"
 		End If
+		If c.length < CRYPTO_SECRETBOX_HEADERBYTES Then IllegalArgumentError "Ciphertext is shorter than the secretbox header."
 		bmx_hydro_secretbox_probe_create(probe, c, Size_T(c.length), context, key.key)
 	End Function
 	

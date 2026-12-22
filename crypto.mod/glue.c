@@ -118,6 +118,9 @@ int bmx_hydro_secretbox_decrypt(void * m, const uint8_t * c, size_t cLen, uint64
 }
 
 void bmx_hydro_secretbox_probe_create(uint8_t * probe, uint8_t * c, size_t cLen, BBString * context, BBArray * key) {
+	if (cLen < hydro_secretbox_HEADERBYTES || c == NULL || probe == NULL) {
+		bbExThrowCString("Ciphertext is shorter than the secretbox header");
+	}
 	uint8_t * keyBytes = bmx_hydro_array(key, hydro_secretbox_KEYBYTES);
 	char ctx[8];
 	bmx_hydro_context(context, ctx);
