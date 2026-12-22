@@ -16,6 +16,31 @@
 #include "hydrogen.h"
 #include "brl.mod/blitz.mod/blitz.h"
 
+_Static_assert(hydro_kx_N_PACKET1BYTES == 48 && hydro_kx_KK_PACKET1BYTES == 48 &&
+               hydro_kx_KK_PACKET2BYTES == 48 && hydro_kx_XX_PACKET1BYTES == 48 &&
+               hydro_kx_XX_PACKET2BYTES == 96 && hydro_kx_XX_PACKET3BYTES == 64,
+               "Update the managed KX constants after a native packet-size change");
+
+static uint8_t *bmx_hydro_array(BBArray *array, int length) {
+    if (array == NULL || array->dims != 1 || array->data_size != 1 || array->scales[0] != length) {
+        bbExThrowCString("Unexpected cryptographic buffer size");
+    }
+    return (uint8_t *)BBARRAYDATA(array, 1);
+}
+
+static int bmx_hydro_session_result(uint8_t *rx, uint8_t *tx,
+                                  hydro_kx_session_keypair *session, int result) {
+    if (result == 0) {
+        memcpy(rx, session->rx, hydro_kx_SESSIONKEYBYTES);
+        memcpy(tx, session->tx, hydro_kx_SESSIONKEYBYTES);
+    } else {
+        hydro_memzero(rx, hydro_kx_SESSIONKEYBYTES);
+        hydro_memzero(tx, hydro_kx_SESSIONKEYBYTES);
+    }
+    hydro_memzero(session, sizeof(*session));
+    return result == 0;
+}
+
 void bmx_hydro_hash_keygen(uint8_t * key) {
 	hydro_hash_keygen(key);
 }
@@ -186,28 +211,35 @@ void bmx_hydro_kx_keygen(uint8_t * secretKey, uint8_t * publicKey) {
 	memcpy(publicKey, key_pair.pk, hydro_kx_PUBLICKEYBYTES);
 }
 
-int bmx_hydro_kx_n_1(uint8_t * rx, uint8_t * tx, uint8_t * packet1, uint8_t * preSharedKey, uint8_t * publicKey) {
-	hydro_kx_session_keypair session;
+int bmx_hydro_kx_n_1(BBArray * rx, BBArray * tx, BBArray * packet1, uint8_t * preSharedKey, BBArray * publicKey) {
+	uint8_t * rx_bytes = bmx_hydro_array(rx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * tx_bytes = bmx_hydro_array(tx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * packet1_bytes = bmx_hydro_array(packet1, hydro_kx_N_PACKET1BYTES);
+	uint8_t * publicKey_bytes = bmx_hydro_array(publicKey, hydro_kx_PUBLICKEYBYTES);
+	hydro_kx_session_keypair session = {0};
 	
-	int res = hydro_kx_n_1(&session, packet1, preSharedKey, publicKey);
-	memcpy(rx, session.rx, hydro_kx_SESSIONKEYBYTES);
-	memcpy(tx, session.tx, hydro_kx_SESSIONKEYBYTES);
+	int res = hydro_kx_n_1(&session, packet1_bytes, preSharedKey, publicKey_bytes);
 	
-	return res == 0;
+	if (res != 0) hydro_memzero(packet1_bytes, hydro_kx_N_PACKET1BYTES);
+	return bmx_hydro_session_result(rx_bytes, tx_bytes, &session, res);
 }
 
-int bmx_hydro_kx_n_2(uint8_t * rx, uint8_t * tx, uint8_t * packet1, uint8_t * preSharedKey, uint8_t * secretKey, uint8_t * publicKey) {
-	hydro_kx_session_keypair session;
+int bmx_hydro_kx_n_2(BBArray * rx, BBArray * tx, BBArray * packet1, uint8_t * preSharedKey, BBArray * secretKey, BBArray * publicKey) {
+	uint8_t * rx_bytes = bmx_hydro_array(rx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * tx_bytes = bmx_hydro_array(tx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * packet1_bytes = bmx_hydro_array(packet1, hydro_kx_N_PACKET1BYTES);
+	uint8_t * secretKey_bytes = bmx_hydro_array(secretKey, hydro_kx_SECRETKEYBYTES);
+	uint8_t * publicKey_bytes = bmx_hydro_array(publicKey, hydro_kx_PUBLICKEYBYTES);
+	hydro_kx_session_keypair session = {0};
 
 	hydro_kx_keypair kp;
-	memcpy(kp.pk, publicKey, hydro_kx_PUBLICKEYBYTES);
-	memcpy(kp.sk, secretKey, hydro_kx_SECRETKEYBYTES);
+	memcpy(kp.pk, publicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	memcpy(kp.sk, secretKey_bytes, hydro_kx_SECRETKEYBYTES);
 	
-	int res = hydro_kx_n_2(&session, packet1, preSharedKey, &kp);
-	memcpy(rx, session.rx, hydro_kx_SESSIONKEYBYTES);
-	memcpy(tx, session.tx, hydro_kx_SESSIONKEYBYTES);
+	int res = hydro_kx_n_2(&session, packet1_bytes, preSharedKey, &kp);
 	
-	return res == 0;
+	hydro_memzero(&kp, sizeof(kp));
+	return bmx_hydro_session_result(rx_bytes, tx_bytes, &session, res);
 }
 
 hydro_kx_state * bmx_hydro_kx_state_new() {
@@ -216,79 +248,137 @@ hydro_kx_state * bmx_hydro_kx_state_new() {
 }
 
 void bmx_hydro_kx_state_free(hydro_kx_state * state) {
+	if (state != NULL) hydro_memzero(state, sizeof(*state));
 	free(state);
 }
 
-int bmx_hydro_kx_kk_1(hydro_kx_state * state, uint8_t * packet1, uint8_t * peerPublicKey, uint8_t * secretKey, uint8_t * publicKey) {
+int bmx_hydro_kx_kk_1(hydro_kx_state * state, BBArray * packet1, BBArray * peerPublicKey, BBArray * secretKey, BBArray * publicKey) {
+	uint8_t * packet1_bytes = bmx_hydro_array(packet1, hydro_kx_KK_PACKET1BYTES);
+	uint8_t * peerPublicKey_bytes = bmx_hydro_array(peerPublicKey, hydro_kx_PUBLICKEYBYTES);
+	uint8_t * secretKey_bytes = bmx_hydro_array(secretKey, hydro_kx_SECRETKEYBYTES);
+	uint8_t * publicKey_bytes = bmx_hydro_array(publicKey, hydro_kx_PUBLICKEYBYTES);
+	if (state == NULL) bbExThrowCString("Key exchange requires a live state");
 	hydro_kx_keypair kp;
-	memcpy(kp.pk, publicKey, hydro_kx_PUBLICKEYBYTES);
-	memcpy(kp.sk, secretKey, hydro_kx_SECRETKEYBYTES);
+	memcpy(kp.pk, publicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	memcpy(kp.sk, secretKey_bytes, hydro_kx_SECRETKEYBYTES);
 
-	return hydro_kx_kk_1(state, packet1, peerPublicKey, &kp) == 0;
-}
-
-int bmx_hydro_kx_kk_2(uint8_t * rx, uint8_t * tx, uint8_t * packet2, uint8_t * packet1, uint8_t * peerPublicKey, uint8_t * secretKey, uint8_t * publicKey) {
-	hydro_kx_session_keypair session;
-
-	hydro_kx_keypair kp;
-	memcpy(kp.pk, publicKey, hydro_kx_PUBLICKEYBYTES);
-	memcpy(kp.sk, secretKey, hydro_kx_SECRETKEYBYTES);
-
-	int res = hydro_kx_kk_2(&session, packet2, packet1, peerPublicKey, &kp);
-	memcpy(rx, session.rx, hydro_kx_SESSIONKEYBYTES);
-	memcpy(tx, session.tx, hydro_kx_SESSIONKEYBYTES);
-
+	int res = hydro_kx_kk_1(state, packet1_bytes, peerPublicKey_bytes, &kp);
+	hydro_memzero(&kp, sizeof(kp));
+	if (res != 0) hydro_memzero(packet1_bytes, hydro_kx_KK_PACKET1BYTES);
+	if (res != 0) hydro_memzero(state, sizeof(*state));
 	return res == 0;
 }
 
-int bmx_hydro_kx_kk_3(hydro_kx_state * state, uint8_t * rx, uint8_t * tx, uint8_t * packet2, uint8_t * secretKey, uint8_t * publicKey) {
-	hydro_kx_session_keypair session;
+int bmx_hydro_kx_kk_2(BBArray * rx, BBArray * tx, BBArray * packet2, BBArray * packet1, BBArray * peerPublicKey, BBArray * secretKey, BBArray * publicKey) {
+	uint8_t * rx_bytes = bmx_hydro_array(rx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * tx_bytes = bmx_hydro_array(tx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * packet2_bytes = bmx_hydro_array(packet2, hydro_kx_KK_PACKET2BYTES);
+	uint8_t * packet1_bytes = bmx_hydro_array(packet1, hydro_kx_KK_PACKET1BYTES);
+	uint8_t * peerPublicKey_bytes = bmx_hydro_array(peerPublicKey, hydro_kx_PUBLICKEYBYTES);
+	uint8_t * secretKey_bytes = bmx_hydro_array(secretKey, hydro_kx_SECRETKEYBYTES);
+	uint8_t * publicKey_bytes = bmx_hydro_array(publicKey, hydro_kx_PUBLICKEYBYTES);
+	hydro_kx_session_keypair session = {0};
 
 	hydro_kx_keypair kp;
-	memcpy(kp.pk, publicKey, hydro_kx_PUBLICKEYBYTES);
-	memcpy(kp.sk, secretKey, hydro_kx_SECRETKEYBYTES);
+	memcpy(kp.pk, publicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	memcpy(kp.sk, secretKey_bytes, hydro_kx_SECRETKEYBYTES);
 
-	int res = hydro_kx_kk_3(state, &session, packet2, &kp);
-	memcpy(rx, session.rx, hydro_kx_SESSIONKEYBYTES);
-	memcpy(tx, session.tx, hydro_kx_SESSIONKEYBYTES);
+	int res = hydro_kx_kk_2(&session, packet2_bytes, packet1_bytes, peerPublicKey_bytes, &kp);
 
+	hydro_memzero(&kp, sizeof(kp));
+	if (res != 0) hydro_memzero(packet2_bytes, hydro_kx_KK_PACKET2BYTES);
+	return bmx_hydro_session_result(rx_bytes, tx_bytes, &session, res);
+}
+
+int bmx_hydro_kx_kk_3(hydro_kx_state * state, BBArray * rx, BBArray * tx, BBArray * packet2, BBArray * secretKey, BBArray * publicKey) {
+	uint8_t * rx_bytes = bmx_hydro_array(rx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * tx_bytes = bmx_hydro_array(tx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * packet2_bytes = bmx_hydro_array(packet2, hydro_kx_KK_PACKET2BYTES);
+	uint8_t * secretKey_bytes = bmx_hydro_array(secretKey, hydro_kx_SECRETKEYBYTES);
+	uint8_t * publicKey_bytes = bmx_hydro_array(publicKey, hydro_kx_PUBLICKEYBYTES);
+	if (state == NULL) bbExThrowCString("Key exchange requires a live state");
+	hydro_kx_session_keypair session = {0};
+
+	hydro_kx_keypair kp;
+	memcpy(kp.pk, publicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	memcpy(kp.sk, secretKey_bytes, hydro_kx_SECRETKEYBYTES);
+
+	int res = hydro_kx_kk_3(state, &session, packet2_bytes, &kp);
+
+	hydro_memzero(&kp, sizeof(kp));
+	if (res != 0) hydro_memzero(state, sizeof(*state));
+	return bmx_hydro_session_result(rx_bytes, tx_bytes, &session, res);
+}
+
+int bmx_hydro_kx_xx_1(hydro_kx_state * state, BBArray * packet1, uint8_t * preSharedKey) {
+	uint8_t * packet1_bytes = bmx_hydro_array(packet1, hydro_kx_XX_PACKET1BYTES);
+	if (state == NULL) bbExThrowCString("Key exchange requires a live state");
+	int res = hydro_kx_xx_1(state, packet1_bytes, preSharedKey);
+	if (res != 0) hydro_memzero(packet1_bytes, hydro_kx_XX_PACKET1BYTES);
+	if (res != 0) hydro_memzero(state, sizeof(*state));
 	return res == 0;
 }
 
-int bmx_hydro_kx_xx_1(hydro_kx_state * state, uint8_t * packet1, uint8_t * preSharedKey) {
-	return hydro_kx_xx_1(state, packet1, preSharedKey) == 0;
+int bmx_hydro_kx_xx_2(hydro_kx_state * state, BBArray * packet2, BBArray * packet1, uint8_t * preSharedKey, BBArray * secretKey, BBArray * publicKey) {
+	uint8_t * packet2_bytes = bmx_hydro_array(packet2, hydro_kx_XX_PACKET2BYTES);
+	uint8_t * packet1_bytes = bmx_hydro_array(packet1, hydro_kx_XX_PACKET1BYTES);
+	uint8_t * secretKey_bytes = bmx_hydro_array(secretKey, hydro_kx_SECRETKEYBYTES);
+	uint8_t * publicKey_bytes = bmx_hydro_array(publicKey, hydro_kx_PUBLICKEYBYTES);
+	if (state == NULL) bbExThrowCString("Key exchange requires a live state");
+	hydro_kx_keypair kp;
+	memcpy(kp.pk, publicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	memcpy(kp.sk, secretKey_bytes, hydro_kx_SECRETKEYBYTES);
+
+	int res = hydro_kx_xx_2(state, packet2_bytes, packet1_bytes, preSharedKey, &kp);
+	hydro_memzero(&kp, sizeof(kp));
+	if (res != 0) hydro_memzero(packet2_bytes, hydro_kx_XX_PACKET2BYTES);
+	if (res != 0) hydro_memzero(state, sizeof(*state));
+	return res == 0;
 }
 
-int bmx_hydro_kx_xx_2(hydro_kx_state * state, uint8_t * packet2, uint8_t * packet1, uint8_t * preSharedKey, uint8_t * secretKey, uint8_t * publicKey) {
+int bmx_hydro_kx_xx_3(hydro_kx_state * state, BBArray * rx, BBArray * tx, BBArray * packet3, BBArray * peerPublicKey, BBArray * packet2, uint8_t * preSharedKey, BBArray * secretKey, BBArray * publicKey) {
+	uint8_t * rx_bytes = bmx_hydro_array(rx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * tx_bytes = bmx_hydro_array(tx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * packet3_bytes = bmx_hydro_array(packet3, hydro_kx_XX_PACKET3BYTES);
+	uint8_t * peerPublicKey_bytes = bmx_hydro_array(peerPublicKey, hydro_kx_PUBLICKEYBYTES);
+	uint8_t * packet2_bytes = bmx_hydro_array(packet2, hydro_kx_XX_PACKET2BYTES);
+	uint8_t * secretKey_bytes = bmx_hydro_array(secretKey, hydro_kx_SECRETKEYBYTES);
+	uint8_t * publicKey_bytes = bmx_hydro_array(publicKey, hydro_kx_PUBLICKEYBYTES);
+	if (state == NULL) bbExThrowCString("Key exchange requires a live state");
+	uint8_t peerPublicKeyResult[hydro_kx_PUBLICKEYBYTES] = {0};
+	hydro_kx_session_keypair session = {0};
+
 	hydro_kx_keypair kp;
-	memcpy(kp.pk, publicKey, hydro_kx_PUBLICKEYBYTES);
-	memcpy(kp.sk, secretKey, hydro_kx_SECRETKEYBYTES);
+	memcpy(kp.pk, publicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	memcpy(kp.sk, secretKey_bytes, hydro_kx_SECRETKEYBYTES);
 
-	return hydro_kx_xx_2(state, packet2, packet1, preSharedKey, &kp) == 0;
-}
-
-int bmx_hydro_kx_xx_3(hydro_kx_state * state, uint8_t * rx, uint8_t * tx, uint8_t * packet3, uint8_t * peerPublicKey, uint8_t * packet2, uint8_t * preSharedKey, uint8_t * secretKey, uint8_t * publicKey) {
-	hydro_kx_session_keypair session;
-
-	hydro_kx_keypair kp;
-	memcpy(kp.pk, publicKey, hydro_kx_PUBLICKEYBYTES);
-	memcpy(kp.sk, secretKey, hydro_kx_SECRETKEYBYTES);
-
-	int res = hydro_kx_xx_3(state, &session, packet3, peerPublicKey, packet2, preSharedKey, &kp);
+	int res = hydro_kx_xx_3(state, &session, packet3_bytes, peerPublicKeyResult, packet2_bytes, preSharedKey, &kp);
 	
-	memcpy(rx, session.rx, hydro_kx_SESSIONKEYBYTES);
-	memcpy(tx, session.tx, hydro_kx_SESSIONKEYBYTES);
 
-	return res == 0;
+	if (res == 0) memcpy(peerPublicKey_bytes, peerPublicKeyResult, sizeof(peerPublicKeyResult));
+	else hydro_memzero(peerPublicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	hydro_memzero(peerPublicKeyResult, sizeof(peerPublicKeyResult));
+	hydro_memzero(&kp, sizeof(kp));
+	if (res != 0) hydro_memzero(packet3_bytes, hydro_kx_XX_PACKET3BYTES);
+	if (res != 0) hydro_memzero(state, sizeof(*state));
+	return bmx_hydro_session_result(rx_bytes, tx_bytes, &session, res);
 }
 
-int bmx_hydro_kx_xx_4(hydro_kx_state * state, uint8_t * rx, uint8_t * tx, uint8_t * peerPublicKey, uint8_t * packet3, uint8_t * preSharedKey) {
-	hydro_kx_session_keypair session;
+int bmx_hydro_kx_xx_4(hydro_kx_state * state, BBArray * rx, BBArray * tx, BBArray * peerPublicKey, BBArray * packet3, uint8_t * preSharedKey) {
+	uint8_t * rx_bytes = bmx_hydro_array(rx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * tx_bytes = bmx_hydro_array(tx, hydro_kx_SESSIONKEYBYTES);
+	uint8_t * peerPublicKey_bytes = bmx_hydro_array(peerPublicKey, hydro_kx_PUBLICKEYBYTES);
+	uint8_t * packet3_bytes = bmx_hydro_array(packet3, hydro_kx_XX_PACKET3BYTES);
+	if (state == NULL) bbExThrowCString("Key exchange requires a live state");
+	uint8_t peerPublicKeyResult[hydro_kx_PUBLICKEYBYTES] = {0};
+	hydro_kx_session_keypair session = {0};
 
-	int res = hydro_kx_xx_4(state, &session, peerPublicKey, packet3, preSharedKey);
+	int res = hydro_kx_xx_4(state, &session, peerPublicKeyResult, packet3_bytes, preSharedKey);
 	
-	memcpy(rx, session.rx, hydro_kx_SESSIONKEYBYTES);
-	memcpy(tx, session.tx, hydro_kx_SESSIONKEYBYTES);
 
-	return res == 0;
+	if (res == 0) memcpy(peerPublicKey_bytes, peerPublicKeyResult, sizeof(peerPublicKeyResult));
+	else hydro_memzero(peerPublicKey_bytes, hydro_kx_PUBLICKEYBYTES);
+	hydro_memzero(peerPublicKeyResult, sizeof(peerPublicKeyResult));
+	if (res != 0) hydro_memzero(state, sizeof(*state));
+	return bmx_hydro_session_result(rx_bytes, tx_bytes, &session, res);
 }
