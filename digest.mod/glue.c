@@ -21,6 +21,19 @@
 #include "brl.mod/blitz.mod/blitz.h"
 #include <limits.h>
 
+void bmx_digest_check_input(const void *data, int length) {
+	if (length < 0 || (length > 0 && data == NULL)) {
+		bbExThrowCString("Invalid digest input range");
+	}
+}
+
+BBBYTE *bmx_digest_output(BBArray *out, int length) {
+	if (out == NULL || out->dims != 1 || out->data_size != 1 || out->scales[0] < length) {
+		bbExThrowCString("Digest output array is too small");
+	}
+	return (BBBYTE *)BBARRAYDATA(out, 1);
+}
+
 void bmx_digest_free(void * handle) {
 	free(handle);
 }
