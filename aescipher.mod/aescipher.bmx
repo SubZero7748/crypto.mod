@@ -50,11 +50,10 @@ Type TAESCipher Extends TBlockCipher
 	End Method
 
 	Method Setup:Int(key:String, rounds:Int = 0) Override
-		If key.length > 536870911 Then IllegalArgumentError "Cipher key exceeds the supported size."
+		If key.length > MAX_KEY_STRING_LENGTH Then Throw New TCipherKeyTooLongException
 		Local length:Size_T
 		Local s:Byte Ptr = key.ToUTF8String(length)
 		Try
-			If length > 2147483647:Size_T Then IllegalArgumentError "Cipher key exceeds the supported size."
 			Return rijndael_setup(s, Int(length), rounds, keyPtr)
 		Finally
 			MemFree(s)
