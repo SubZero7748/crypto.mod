@@ -135,27 +135,30 @@ void bmx_hydro_pwhash_keygen(uint8_t * key) {
 }
 
 int bmx_hydro_pwhash_create(uint8_t * stored, BBString * password, uint8_t * masterKey, uint64_t opsLimit, size_t memLimit, int threads) {
-	char * p = bbStringToUTF8String(password);
-	int res = hydro_pwhash_create(stored, p, strlen(p), masterKey, opsLimit, memLimit, threads);
-	hydro_memzero(p, strlen(p));
+	size_t passwordLen;
+	unsigned char * p = bbStringToUTF8StringLen(password, &passwordLen);
+	int res = hydro_pwhash_create(stored, (const char *)p, passwordLen, masterKey, opsLimit, memLimit, threads);
+	hydro_memzero(p, passwordLen + 1);
 	bbMemFree(p);
 	return res == 0;
 }
 
 int bmx_hydro_pwhash_verify(uint8_t * stored, BBString * password, uint8_t * masterKey, uint64_t opsLimitMax, size_t memLimitMax, int threadsMax) {
-	char * p = bbStringToUTF8String(password);
-	int res = hydro_pwhash_verify(stored, p, strlen(p), masterKey, opsLimitMax, memLimitMax, threadsMax);
-	hydro_memzero(p, strlen(p));
+	size_t passwordLen;
+	unsigned char * p = bbStringToUTF8StringLen(password, &passwordLen);
+	int res = hydro_pwhash_verify(stored, (const char *)p, passwordLen, masterKey, opsLimitMax, memLimitMax, threadsMax);
+	hydro_memzero(p, passwordLen + 1);
 	bbMemFree(p);
 	return res == 0;
 }
 
 int bmx_hydro_pwhash_derive_static_key(uint8_t * staticKey, size_t staticKeyLen, uint8_t * stored, BBString * password, BBString * context, uint8_t * masterKey, uint64_t opsLimit, size_t memLimit, int threads) {
-	char * p = bbStringToUTF8String(password);
 	char c[8];
 	bmx_hydro_context(context, c);
-	int res = hydro_pwhash_derive_static_key(staticKey, staticKeyLen, stored, p, strlen(p), c, masterKey, opsLimit, memLimit, threads);
-	hydro_memzero(p, strlen(p));
+	size_t passwordLen;
+	unsigned char * p = bbStringToUTF8StringLen(password, &passwordLen);
+	int res = hydro_pwhash_derive_static_key(staticKey, staticKeyLen, stored, (const char *)p, passwordLen, c, masterKey, opsLimit, memLimit, threads);
+	hydro_memzero(p, passwordLen + 1);
 	bbMemFree(p);
 	return res == 0;
 }
@@ -169,11 +172,12 @@ int bmx_hydro_pwhash_upgrade(uint8_t * stored, uint8_t * masterKey, uint64_t ops
 }
 
 int bmx_hydro_pwhash_deterministic(uint8_t * h, size_t hLen, BBString * password, BBString * context, uint8_t * masterKey, uint64_t opsLimit, size_t memLimit, int threads) {
-	char * p = bbStringToUTF8String(password);
 	char c[8];
 	bmx_hydro_context(context, c);
-	int res = hydro_pwhash_deterministic(h, hLen, p, strlen(p), c, masterKey, opsLimit, memLimit, threads);
-	hydro_memzero(p, strlen(p));
+	size_t passwordLen;
+	unsigned char * p = bbStringToUTF8StringLen(password, &passwordLen);
+	int res = hydro_pwhash_deterministic(h, hLen, (const char *)p, passwordLen, c, masterKey, opsLimit, memLimit, threads);
+	hydro_memzero(p, passwordLen + 1);
 	bbMemFree(p);
 	return res == 0;
 }
