@@ -101,30 +101,34 @@ void bmx_hydro_secretbox_keygen(uint8_t * key) {
 	hydro_secretbox_keygen(key);
 }
 
-int bmx_hydro_secretbox_encrypt(uint8_t * c, const void * m, size_t mLen, uint64_t msgId, BBString * context, uint8_t * key) {
+int bmx_hydro_secretbox_encrypt(uint8_t * c, const void * m, size_t mLen, uint64_t msgId, BBString * context, BBArray * key) {
+	uint8_t * keyBytes = bmx_hydro_array(key, hydro_secretbox_KEYBYTES);
 	char ctx[8];
 	bmx_hydro_context(context, ctx);
-	int res = hydro_secretbox_encrypt(c, m, mLen, msgId, ctx, key);
+	int res = hydro_secretbox_encrypt(c, m, mLen, msgId, ctx, keyBytes);
 	return res == 0;
 }
 
-int bmx_hydro_secretbox_decrypt(void * m, const uint8_t * c, size_t cLen, uint64_t msgId, BBString * context, uint8_t * key) {
+int bmx_hydro_secretbox_decrypt(void * m, const uint8_t * c, size_t cLen, uint64_t msgId, BBString * context, BBArray * key) {
+	uint8_t * keyBytes = bmx_hydro_array(key, hydro_secretbox_KEYBYTES);
 	char ctx[8];
 	bmx_hydro_context(context, ctx);
-	int res = hydro_secretbox_decrypt(m, c, cLen, msgId, ctx, key);
+	int res = hydro_secretbox_decrypt(m, c, cLen, msgId, ctx, keyBytes);
 	return res == 0;
 }
 
-void bmx_hydro_secretbox_probe_create(uint8_t * probe, uint8_t * c, size_t cLen, BBString * context, uint8_t * key) {
+void bmx_hydro_secretbox_probe_create(uint8_t * probe, uint8_t * c, size_t cLen, BBString * context, BBArray * key) {
+	uint8_t * keyBytes = bmx_hydro_array(key, hydro_secretbox_KEYBYTES);
 	char ctx[8];
 	bmx_hydro_context(context, ctx);
-	hydro_secretbox_probe_create(probe, c, cLen, ctx, key);
+	hydro_secretbox_probe_create(probe, c, cLen, ctx, keyBytes);
 }
 
-int bmx_hydro_secretbox_probe_verify(uint8_t * probe, const uint8_t * c, size_t cLen, BBString * context, uint8_t * key) {
+int bmx_hydro_secretbox_probe_verify(uint8_t * probe, const uint8_t * c, size_t cLen, BBString * context, BBArray * key) {
+	uint8_t * keyBytes = bmx_hydro_array(key, hydro_secretbox_KEYBYTES);
 	char ctx[8];
 	bmx_hydro_context(context, ctx);
-	int res = hydro_secretbox_probe_verify(probe, c, cLen, ctx, key);
+	int res = hydro_secretbox_probe_verify(probe, c, cLen, ctx, keyBytes);
 	return res == 0;	
 }
 

@@ -43,10 +43,10 @@ Extern
 	Function bmx_hydro_hash_final:Int(handle:Byte Ptr, out:Byte Ptr, outLen:Size_T)
 	
 	Function bmx_hydro_secretbox_keygen(key:Byte Ptr)
-	Function bmx_hydro_secretbox_encrypt:Int(c:Byte Ptr, m:Byte Ptr, mLen:Size_T, msgId:ULong, context:String, key:Byte Ptr)
-	Function bmx_hydro_secretbox_decrypt:Int(m:Byte Ptr, c:Byte Ptr, cLen:Size_T, msgId:ULong, context:String, key:Byte Ptr)
-	Function bmx_hydro_secretbox_probe_create(probe:Byte Ptr, c:Byte Ptr, cLen:Size_T, context:String, key:Byte Ptr)
-	Function bmx_hydro_secretbox_probe_verify:Int(probe:Byte Ptr, c:Byte Ptr, cLen:Size_T, context:String, key:Byte Ptr)
+	Function bmx_hydro_secretbox_encrypt:Int(c:Byte Ptr, m:Byte Ptr, mLen:Size_T, msgId:ULong, context:String, key:Byte[])
+	Function bmx_hydro_secretbox_decrypt:Int(m:Byte Ptr, c:Byte Ptr, cLen:Size_T, msgId:ULong, context:String, key:Byte[])
+	Function bmx_hydro_secretbox_probe_create(probe:Byte Ptr, c:Byte Ptr, cLen:Size_T, context:String, key:Byte[])
+	Function bmx_hydro_secretbox_probe_verify:Int(probe:Byte Ptr, c:Byte Ptr, cLen:Size_T, context:String, key:Byte[])
 
 	Function bmx_hydro_pwhash_keygen(key:Byte Ptr)
 	Function bmx_hydro_pwhash_create:Int(stored:Byte Ptr, password:String, masterKey:Byte Ptr, opsLimit:ULong, memLimit:Size_T, threads:Int)

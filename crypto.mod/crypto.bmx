@@ -353,7 +353,8 @@ Type TCryptoSecretBox
 	optional and do not have to be unique.
 	End Rem
 	Function Encrypt:Int(c:Byte Ptr, cLen:Size_T, m:Byte Ptr, mLen:Size_T, msgId:ULong, context:String, key:TCryptoKey)
-		If cLen <> (mLen + CRYPTO_SECRETBOX_HEADERBYTES) Then
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
+		If cLen < CRYPTO_SECRETBOX_HEADERBYTES Or cLen - CRYPTO_SECRETBOX_HEADERBYTES <> mLen Then
 			Throw "'c' must be " + mLen + " + " + CRYPTO_SECRETBOX_HEADERBYTES + " bytes"
 		End If
 		Return bmx_hydro_secretbox_encrypt(c, m, mLen, msgId, context, key.key)
@@ -383,6 +384,7 @@ Type TCryptoSecretBox
 	optional and do not have to be unique.
 	End Rem
 	Function Encrypt:Int(c:Byte[], m:Byte[], msgId:ULong, context:String, key:TCryptoKey)
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
 		If c.length <> m.length + CRYPTO_SECRETBOX_HEADERBYTES Then
 			Throw "'c' must be " + m.length + " + " + CRYPTO_SECRETBOX_HEADERBYTES + " bytes"
 		End If
@@ -397,6 +399,8 @@ Type TCryptoSecretBox
 	If the authentication tag doesn't appear to be valid for these parameters, the function returns #False.
 	End Rem
 	Function Decrypt:Int(m:Byte Ptr, mLen:Size_T, c:Byte Ptr, cLen:Size_T, msgId:ULong, context:String, key:TCryptoKey)
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
+		If cLen < CRYPTO_SECRETBOX_HEADERBYTES Then Return False
 		If mLen <> (cLen - CRYPTO_SECRETBOX_HEADERBYTES) Then
 			Throw "'m' must be " + cLen + " - " + CRYPTO_SECRETBOX_HEADERBYTES + " bytes"
 		End If
@@ -411,6 +415,8 @@ Type TCryptoSecretBox
 	If the authentication tag doesn't appear to be valid for these parameters, the function returns #False.
 	End Rem
 	Function Decrypt:Int(m:Byte[], c:Byte[], msgId:ULong, context:String, key:TCryptoKey)
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
+		If c.length < CRYPTO_SECRETBOX_HEADERBYTES Then Return False
 		If m.length <> (c.length - CRYPTO_SECRETBOX_HEADERBYTES) Then
 			Throw "'m' must be " + c.length + " - " + CRYPTO_SECRETBOX_HEADERBYTES + " bytes"
 		End If
@@ -422,6 +428,7 @@ Type TCryptoSecretBox
 	about:  The probe is put into probe whose size is #CRYPTO_SECRETBOX_PROBEBYTES bytes.
 	End Rem
 	Function ProbeCreate(probe:Byte Ptr, probeLen:Size_T, c:Byte Ptr, cLen:Size_T, context:String, key:TCryptoKey)
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
 		If probeLen <> CRYPTO_SECRETBOX_PROBEBYTES Then
 			Throw "'probe' must be " + CRYPTO_SECRETBOX_PROBEBYTES + " bytes"
 		End If
@@ -433,6 +440,7 @@ Type TCryptoSecretBox
 	about:  The probe is put into @probe whose size is #CRYPTO_SECRETBOX_PROBEBYTES bytes.
 	End Rem
 	Function ProbeCreate(probe:Byte[], c:Byte[], context:String, key:TCryptoKey)
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
 		If probe.length <> CRYPTO_SECRETBOX_PROBEBYTES Then
 			Throw "'probe' must be " + CRYPTO_SECRETBOX_PROBEBYTES + " bytes"
 		End If
@@ -444,6 +452,7 @@ Type TCryptoSecretBox
 	about: It returns #True on success, and #False if the probe didn't pass verification.
 	End Rem
 	Function ProbeVerify:Int(probe:Byte Ptr, probeLen:Size_T, c:Byte Ptr, cLen:Size_T, context:String, key:TCryptoKey)
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
 		If probeLen <> CRYPTO_SECRETBOX_PROBEBYTES Then
 			Throw "'probe' must be " + CRYPTO_SECRETBOX_PROBEBYTES + " bytes"
 		End If
@@ -455,6 +464,7 @@ Type TCryptoSecretBox
 	about: It returns #True on success, and #False if the probe didn't pass verification.
 	End Rem
 	Function ProbeVerify:Int(probe:Byte[], c:Byte[], context:String, key:TCryptoKey)
+		_RequireCryptoKey(key, CRYPTO_SECRETBOX_KEYBYTES, "Secretbox key")
 		If probe.length <> CRYPTO_SECRETBOX_PROBEBYTES Then
 			Throw "'probe' must be " + CRYPTO_SECRETBOX_PROBEBYTES + " bytes"
 		End If
