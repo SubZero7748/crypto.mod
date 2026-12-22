@@ -39,7 +39,9 @@ int bmx_crypto_f8_decrypt(symmetric_F8 * f8, const unsigned char * ct, unsigned 
 }
 
 int bmx_crypto_f8_getiv(symmetric_F8 * f8, unsigned char * IV, BBUINT * length) {
-	unsigned long len;
+	if (f8 == NULL || IV == NULL) return CRYPT_INVALID_ARG;
+	if (length == NULL) return CRYPT_INVALID_ARG;
+	unsigned long len = *length;
 	int res = f8_getiv(IV, &len, f8);
 	*length = len;
 	return res;

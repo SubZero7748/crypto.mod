@@ -39,7 +39,9 @@ int bmx_crypto_cbc_decrypt(symmetric_CBC * cbc, const unsigned char * ct, unsign
 }
 
 int bmx_crypto_cbc_getiv(symmetric_CBC * cbc, unsigned char * IV, BBUINT * length) {
-	unsigned long len;
+	if (cbc == NULL || IV == NULL) return CRYPT_INVALID_ARG;
+	if (length == NULL) return CRYPT_INVALID_ARG;
+	unsigned long len = *length;
 	int res = cbc_getiv(IV, &len, cbc);
 	*length = len;
 	return res;

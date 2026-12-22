@@ -39,7 +39,9 @@ int bmx_crypto_ofb_decrypt(symmetric_OFB * ofb, const unsigned char * ct, unsign
 }
 
 int bmx_crypto_ofb_getiv(symmetric_OFB * ofb, unsigned char * IV, BBUINT * length) {
-	unsigned long len;
+	if (ofb == NULL || IV == NULL) return CRYPT_INVALID_ARG;
+	if (length == NULL) return CRYPT_INVALID_ARG;
+	unsigned long len = *length;
 	int res = ofb_getiv(IV, &len, ofb);
 	*length = len;
 	return res;

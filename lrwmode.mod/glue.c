@@ -39,7 +39,9 @@ int bmx_crypto_lrw_decrypt(symmetric_LRW * lrw, const unsigned char * ct, unsign
 }
 
 int bmx_crypto_lrw_getiv(symmetric_LRW * lrw, unsigned char * IV, BBUINT * length) {
-	unsigned long len;
+	if (lrw == NULL || IV == NULL) return CRYPT_INVALID_ARG;
+	if (length == NULL) return CRYPT_INVALID_ARG;
+	unsigned long len = *length;
 	int res = lrw_getiv(IV, &len, lrw);
 	*length = len;
 	return res;
