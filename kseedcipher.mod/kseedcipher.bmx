@@ -46,7 +46,7 @@ Type TKSeedCipher Extends TBlockCipher
 	End Method
 
 	Method BlockSize:Int() Override
-		Return 8
+		Return 16
 	End Method
 
 	Method Setup:Int(key:String, rounds:Int = 0) Override
